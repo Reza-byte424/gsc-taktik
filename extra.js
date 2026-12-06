@@ -54,6 +54,7 @@ function hud(){
 const draw2d=draw;
 draw=function(){
  const three=T&&mode!="board"&&view!="2D";gl.classList.toggle("hide",!three);$("hud").classList.toggle("hide",!three);cv.classList.toggle("hide",three);
+ if(three&&!window.render3d)return;
  if(three){try{render3d();return}catch(e){console.error(e);view="2D"}}
  if(mode=="board"&&fieldImg){g.drawImage(fieldImg,0,0,800,560);board.cover.forEach(cover);board.lines.forEach(l=>ln(l,"#ffffff",4,[10,6]));board.foe.forEach(p=>foe(p,0));board.u.forEach(unit);return}
  draw2d();
