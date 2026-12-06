@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GSC Manöverfibel</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+:root{--bg:#0d1117;--p:#161d27;--l:#2a3646;--t:#eef2f7;--m:#8b9aad;--a:#c6f24e;--b:#35d0ff;--e:#ff5a4f}
+body{margin:0;background:var(--bg) radial-gradient(circle at 50% -10%,#17283a,transparent 60%);color:var(--t);font:15px/1.55 'IBM Plex Sans',system-ui,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:18px 14px 40px}
+h1,h2,h3,.hd{font-family:'Chakra Petch',sans-serif;text-transform:uppercase;letter-spacing:1px;margin:0}
+button,select{font:inherit;color:var(--t);background:var(--p);border:1px solid var(--l);padding:8px 13px;min-height:42px;cursor:pointer}
+button:hover{border-color:var(--a)}
+button[aria-pressed=true]{background:var(--a);border-color:var(--a);color:#15180f;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:9px 0}
+.wrap{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.stage{flex:999 1 560px;min-width:0}.side{flex:1 1 280px;min-width:0}
+canvas{display:block;width:100%;aspect-ratio:800/560;border:1px solid var(--l);touch-action:none;background:#11180f}
+.card{background:var(--p);border:1px solid var(--l);padding:14px;margin-bottom:10px}
+.k{color:var(--m);font-size:12px;letter-spacing:2px;text-transform:uppercase}
+input[type=range]{flex:1;min-width:140px;accent-color:var(--a)}
+.hide{display:none!important}
+#gl{position:relative}
+#hud{position:absolute;inset:0;pointer-events:none}
+.hb{position:absolute;background:#0b0f0acc;border:1px solid var(--l);padding:6px 10px}
+.hb:empty{display:none}
+#hSight{display:none;position:absolute;left:50%;top:50%;width:60%;aspect-ratio:1;transform:translate(-50%,-50%);border:2px solid #000;border-radius:50%;box-shadow:0 0 0 999px #000c;background:linear-gradient(#000,#000) center/1px 100% no-repeat,linear-gradient(#000,#000) center/100% 1px no-repeat}
+#hud{overflow:hidden}
+#gl{aspect-ratio:800/600}#hLog.hit{border-color:var(--e)}
+@media(max-width:600px){#hLog{display:none}#hLog.hit{display:block;font-size:11px!important;max-width:75%!important}#hTask{display:none!important}canvas{aspect-ratio:1}#gl{aspect-ratio:3/4}}
+button,select{border-radius:8px}.card,canvas,.hb{border-radius:12px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:10px}
+#nav{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:5px;margin:0}
+#nav button{border:0;background:none;font-family:'Chakra Petch',sans-serif;text-transform:uppercase;letter-spacing:1px}
+#nav button[aria-pressed=true]{background:var(--a);color:#10140a}
+#sub button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--m)}
+#sub button[aria-pressed=true]{color:var(--t);border-bottom-color:var(--a)}
+#menu button{border-radius:20px}
+details{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:8px 12px;margin:10px 0}summary{cursor:pointer;min-height:30px}
+#mapc{aspect-ratio:582/827;max-height:80vh;width:auto;max-width:100%;margin:auto;background:#0d1117}
+#f3{aspect-ratio:7/5}
+@media(max-width:600px){#f3{aspect-ratio:3/4}#cats,#menu{flex-wrap:nowrap;overflow-x:auto}#cats button,#menu button{white-space:nowrap}#nav{width:100%;flex-wrap:nowrap;gap:2px}#nav button{flex:1;padding:8px 2px;font-size:13px;letter-spacing:0}}
+input[type=text],input[type=date],textarea{font:inherit;color:var(--t);background:var(--bg);border:1px solid var(--l);border-radius:8px;padding:8px;width:100%;box-sizing:border-box;margin:4px 0 8px;color-scheme:dark}
+#toast{position:fixed;left:12px;right:12px;bottom:12px;background:var(--a);color:#10140a;padding:12px;border-radius:10px;font-weight:600;z-index:9}
+</style>
+</head>
+<body>
+<main>
+<header><h1 style="font-size:24px">GSC <span style="color:var(--a)">Taktikzentrale</span></h1><div class="row" id="nav"></div></header>
+<div class="row" id="sub"></div>
+<div class="row" id="modes"></div>
+<div class="row" id="cats"></div>
+<div class="row" id="menu"></div>
+<section id="team" class="hide"></section><section id="sign" class="hide"></section><section id="train" class="hide"></section>
+<section id="decide" class="hide"></section><section id="debrief" class="hide"></section>
+<section id="s-map" class="hide"><div class="row" id="maptools"></div><div class="card" id="mapinfo"></div><div id="say2" class="hd" style="color:var(--a);min-height:24px" aria-live="polite"></div><canvas id="mapc" width="1164" height="1654" role="img" aria-label="Planungsraster"></canvas></section>
+<section id="s-map3d" class="hide"><div class="row"><button id="f3in">Zoom +</button><button id="f3out">Zoom −</button><button id="f3spin">Drehen an/aus</button><button id="f3play">▶ Plan abspielen</button><button id="f3follow" aria-pressed="false">Kamera folgt</button></div><div id="say3" class="hd" style="color:var(--a);min-height:24px"></div><canvas id="f3" role="img" aria-label="Vereinfachtes 3D-Modell der Kaserne"></canvas><p style="color:var(--m);font-size:12px">Vereinfachtes Modell: Lage ungefähr, Gebäudehöhen angenommen. Gelbe Kegel sind die Warnzeichen der Karte. Team und Laufweg kommen aus "Karte planen".</p></section>
+<section id="s-grid" class="hide"><div class="card"><h3 id="gq" style="text-transform:none"></h3><div class="row" id="ga"></div><p id="gf" aria-live="polite"></p><button id="gn">Nächste Frage</button></div><details><summary>Karte zum Nachsehen</summary><img src="map.jpg" alt="Spielfeldkarte" style="max-width:100%"></details></section>
+<div id="syncstate" class="hide" style="color:var(--m);margin:6px 0">Verbinde …</div>
+<section id="s-plans" class="hide"><div class="card"><h3>Aktuellen Plan speichern</h3><label>Name<input type="text" id="pname" maxlength="60" placeholder="z. B. Angriff über links"></label><label>Notiz<textarea id="pnote" rows="2" maxlength="600"></textarea></label><button id="psave">Für das Team speichern</button></div><div id="planlist"></div><details><summary>Plan als Code weitergeben</summary><textarea id="code" rows="3" aria-label="Plan-Code"></textarea><button id="code_out">Code erzeugen</button> <button id="code_in">Code laden</button></details></section>
+<section id="s-days" class="hide"><div class="card"><h3>Neuer Termin</h3><label>Datum<input type="date" id="ddate"></label><label>Titel<input type="text" id="dtitle" maxlength="60" placeholder="Spieltag"></label><label>Treffpunkt und Uhrzeit<input type="text" id="dmeet" maxlength="100"></label><button id="dsave">Termin anlegen</button></div><div id="daylist"></div></section>
+<section id="s-info_" class="hide"></section>
+<div id="toast" class="hide" role="status"></div>
+<div id="bpanel" class="hide"></div>
+<section id="s-stats" class="hide"><div id="statlist"></div></section>
+<section id="s-sheet" class="hide"><p style="color:var(--m)">Zum Mitnehmen: Screenshot machen oder die PDF-Version nutzen.</p><div class="card"><h3>Kommandos</h3><ul id="sheetcmd"></ul></div><div class="card"><h3>Handzeichen</h3><ul id="sheetsigns"></ul></div><canvas id="sheetmap" width="582" height="827" role="img" aria-label="Karte mit Planquadraten" style="aspect-ratio:582/827;max-width:582px;margin:auto"></canvas></section>
+<div class="wrap" id="field">
+<div class="stage">
+<div style="position:relative">
+<canvas id="c" width="800" height="560" role="img" aria-label="Animierte Lagekarte von oben"></canvas>
+<canvas id="gl" class="hide" role="img" aria-label="3D-Ansicht des Manövers, ziehen zum Drehen"></canvas>
+<div id="hud" class="hide">
+<div class="hb" style="left:8px;top:8px"><div class="k">Kommando</div><div id="hCmd" class="hd" style="color:var(--a)"></div></div>
+<div class="hb" style="right:8px;top:8px;text-align:right"><div id="hComp" class="hd"></div><div id="hClock" style="color:var(--m)"></div></div>
+<div class="hb" id="hLog" style="left:8px;bottom:8px;max-width:60%;font-size:12px"></div>
+<div class="hb" id="hTask" style="right:8px;bottom:8px;max-width:36%;border-color:var(--a);font-size:13px"></div>
+<div id="hSight"></div>
+</div></div>
+<div class="row hide" id="imgrow"><label>Luftbild eures Feldes laden <input type="file" id="img" accept="image/*"></label></div>
+<div class="row" id="playbar">
+<button id="prev">◀ Schritt</button><button id="play">Abspielen</button><button id="next">Schritt ▶</button>
+<input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Zeitleiste">
+<select id="speed" aria-label="Tempo"><option value="0.4">Sehr langsam</option><option value="0.7" selected>Langsam</option><option value="1">Normal</option><option value="1.6">Schnell</option></select>
+</div>
+<div class="row hide" id="boardbar">
+<button data-tool="move">Figuren ziehen</button><button data-tool="draw">Linie zeichnen</button><button data-tool="foe">Gegner setzen</button><button data-tool="cover">Deckung setzen</button><button id="undo">Rückgängig</button><button id="clear">Leeren</button>
+</div>
+<details id="opts_"><summary>Anzeige, Kamera, Truppstärke und Rolle</summary>
+<div class="row" id="views"></div>
+<div class="row" id="layers"></div>
+<div class="row" id="size"><span class="k">Truppstärke</span></div>
+<div class="row" id="filters"><label>Meine Rolle <select id="who"></select></label></div>
+</details>
+</div>
+<aside class="side">
+<div id="info">
+<div class="card"><div class="k" id="cat"></div><h2 id="name"></h2><div id="when" style="color:var(--m)"></div></div>
+<div class="card"><div class="k" id="step"></div><p id="text" aria-live="polite" style="margin:6px 0 0;min-height:66px"></p></div>
+<details><summary>Kommando und typischer Fehler</summary><div class="k">Kommando</div><div id="cmd" class="hd" style="color:var(--a);font-size:19px"></div><div class="k" style="margin-top:10px">Häufiger Fehler</div><div id="err"></div></details>
+</div>
+<div id="quiz" class="card hide"><div class="k" id="score"></div><h3 id="q" style="margin:8px 0;text-transform:none"></h3><div id="answers" class="row"></div><div id="fb" aria-live="polite"></div><button id="nq">Nächste Frage</button></div>
+<div id="boardhelp" class="card hide">Plant eigene Spielzüge: Figuren ziehen, Laufwege zeichnen, Gegner und Deckung setzen. Die Skizze bleibt nur, solange die Seite offen ist.</div>
+<details><summary>Rolle (Figur antippen)</summary><div id="role">Tippe in der Ansicht 2D auf eine Figur.</div></details>
+</aside>
+</div>
+</main>
+<script>
+const $=i=>document.getElementById(i),cv=$("c"),g=cv.getContext("2d");
+let n=4,m=0,t=0,playing=false,speed=.7,stepwise=false,mode="learn",cat="Alle",tool="move",sel=-1,clock=0;
+const slot=i=>n==2?[1,3][i]:n==3?[0,1,3][i]:i;
+const isA=i=>slot(i)%4<2,k=i=>[...Array(i).keys()].filter(j=>isA(j)==isA(i)).length,cnt=i=>[...Array(n).keys()].filter(j=>isA(j)==isA(i)).length,half=()=>[...Array(n).keys()].filter(isA).length;
+const all=f=>[...Array(n).keys()].map(f);
+const sp=(i,cx,d)=>cx+(k(i)-(cnt(i)-1)/2)*d;
+// Position: [x,y,Blickwinkel in Grad, 0 = oben]
+const column=(y,d=52)=>all(i=>[400+(i%2?22:-22),y+i*Math.min(d,(535-y)/Math.max(1,n-1)),i==0?0:i==n-1?180:i%2?80:-80]);
+const wedge=y=>all(i=>{const s=i%2?1:-1,r=Math.ceil(i/2),f=Math.min(1,4/Math.max(1,n-1));return[400+s*r*85*f,y+r*62*f,s*Math.min(100,r*28)]});
+const line=(y,a=0)=>all(i=>[400+(i-(n-1)/2)*Math.min(95,700/Math.max(1,n-1)),y,a]);
+const echelon=y=>all(i=>{const f=Math.min(1,5/Math.max(1,n-1));return[240+i*65*f,y+i*48*f,i?35:0]});
+const ring=(x,y,r)=>all(i=>{const d=i*360/n,a=d*Math.PI/180;return[x+r*Math.sin(a),y-r*Math.cos(a),d]});
+const two=(ax,ay,aa,bx,by,ba,d=58)=>all(i=>isA(i)?[sp(i,ax,d),ay,aa]:[sp(i,bx,d),by,ba]);
+const stack=(ax,ay,aa,bx,by,ba)=>all(i=>isA(i)?[ax+k(i)*14,ay+k(i)*46,aa]:[bx-k(i)*14,by+k(i)*46,ba]);
+const P=(text,pos,fire="")=>({text,pos,fire});
+const FRONT=[[340,60],[400,50],[460,60]];
+
+const M=[
+{c:"Formation",n:"Reihe",w:"Schnell und leise durch Wald und Engstellen.",cmd:"Reihe!",e:"Alle schauen nach vorn, Seiten und Rücken sind offen.",s:[
+P("Aufstellen. Der Erste sichert vorn, der Letzte hinten.",()=>column(250)),P("Versetzt marschieren, abwechselnd links und rechts beobachten.",()=>column(60))]},
+{c:"Formation",n:"Keil",w:"Offenes Gelände, Gegner vorn vermutet.",cmd:"Keil!",e:"Flügel überholen die Spitze.",s:[
+P("Ausgangslage Reihe.",()=>column(240)),P("Spitze bleibt vorn, die anderen fächern nach außen.",()=>wedge(240)),P("Gemeinsam vorrücken und die Abstände halten.",()=>wedge(80))]},
+{c:"Formation",n:"Linie",w:"Möglichst viel Feuer nach vorn.",cmd:"Linie!",e:"Zu dicht stehen oder einzeln vorpreschen.",s:[
+P("Aus dem Keil heraus.",()=>wedge(250)),P("Auf gleiche Höhe aufschließen.",()=>line(360)),P("Auf Kommando gemeinsam vorgehen.",()=>line(200))]},
+{c:"Formation",n:"Staffel",w:"Eine Flanke ist offen und gefährdet.",cmd:"Staffel rechts!",e:"Die Staffel zur falschen Seite ausrichten.",s:[
+P("Ausgangslage Linie.",()=>line(300)),P("Schräg nach hinten staffeln. So lässt sich nach vorn und zur Seite wirken.",()=>echelon(130))]},
+{c:"Formation",n:"Rundumsicherung",w:"Halt, Absprache, Nachladen, Orientierung verloren.",cmd:"Rundum!",e:"Alle schauen zum Lead statt nach außen.",s:[
+P("Trupp ist in der Reihe unterwegs.",()=>column(180)),P("Kreis bilden, jeder nimmt einen Sektor nach außen.",()=>ring(400,300,95))]},
+{c:"Bewegung",n:"Überschlagen",w:"Vorrücken bei möglichem oder bestehendem Kontakt.",cmd:"Deckt! Gedeckt! Vor!",e:"Loslaufen, bevor die Sicherung bestätigt.",foe:FRONT,cover:[[210,452],[590,452],[210,330],[590,215]],s:[
+P("Beide Trupps liegen in Deckung.",()=>two(210,485,0,590,485,0)),P("Bravo sichert, Alpha springt vor.",()=>two(210,362,0,590,485,0),"B"),P("Alpha sichert, Bravo zieht vorbei.",()=>two(210,362,0,590,248,0),"A"),P("Bravo sichert, Alpha springt weiter.",()=>two(210,190,10,590,248,0),"B")]},
+{c:"Bewegung",n:"Buddy-Sprung",w:"Kurze Strecken innerhalb eines Trupps.",cmd:"Ich springe! Los!",e:"Zu lange Sprünge und beide laden gleichzeitig nach.",foe:FRONT,cover:[[290,440],[510,340],[290,250]],s:[
+P("Zwei Paare nutzen die Deckungen. Alpha ist ein Paar, Bravo das andere.",()=>two(290,475,0,510,475,0,40)),P("Alpha sichert, Bravo springt.",()=>two(290,475,0,510,373,0,40),"A"),P("Bravo sichert, Alpha springt.",()=>two(290,283,0,510,373,0,40),"B")]},
+{c:"Bewegung",n:"Weg queren",w:"Wege, Lichtungen und andere offene Stellen.",cmd:"Gefahrenstelle! Sichern!",e:"Alle laufen auf einmal los.",road:1,s:[
+P("Halt vor dem Weg. Nicht sofort rüber.",()=>column(335,40)),P("Je ein Posten links und rechts sichert den Weg.",()=>all(i=>i==0?[310,345,-90]:i==1?[490,345,90]:[400,390+(i-2)*45,0])),P("Der Rest quert schnell und sichert drüben.",()=>all(i=>i==0?[310,345,-90]:i==1?[490,345,90]:[250+(i-2)*100,170,0])),P("Die Posten folgen als Letzte. Durchzählen.",()=>ring(400,150,80))]},
+{c:"Kontakt",n:"Kontaktreaktion",w:"Plötzlich Beschuss während der Bewegung.",cmd:"Kontakt vorn, 30 Meter!",e:"Stehen bleiben oder Meldung ohne Richtung.",foe:FRONT,cover:[[230,362],[400,372],[570,362]],s:[
+P("Anmarsch in der Reihe.",()=>column(280)),P("Kontakt! Sofort melden, auseinander und in Deckung.",()=>two(260,400,0,540,400,0,70)),P("Feuer erwidern. Der Lead entscheidet: angreifen, halten oder ausweichen.",()=>two(260,400,10,540,400,-10,70),"AB")]},
+{c:"Angriff",n:"Flankieren rechts",w:"Gegner sitzt fest in einer Stellung.",cmd:"Alpha bindet, Bravo rechts!",e:"Alpha schießt weiter dorthin, wo Bravo eindringt.",foe:FRONT,cover:[[250,360],[690,240]],s:[
+P("Kontakt vorn, beide Trupps in Deckung.",()=>two(260,395,5,540,395,-5)),P("Alpha bindet den Gegner.",()=>two(260,395,12,560,430,60),"A"),P("Bravo geht verdeckt weit nach außen.",()=>two(260,395,12,700,225,-60,34),"A"),P("Bravo stößt von der Seite zu. Alpha verlegt das Feuer nach links.",()=>two(230,395,0,620,85,-90,34),"AB")]},
+{c:"Angriff",n:"Zange",w:"Überzahl und ein klar begrenzter Gegner.",cmd:"Zange! Auf mein Zeichen!",e:"Die Trupps stehen sich gegenüber und treffen sich selbst.",foe:FRONT,s:[
+P("Sammeln hinter der Deckung.",()=>two(340,470,0,460,470,0,40)),P("Beide Trupps holen weit nach außen aus.",()=>stack(100,230,40,700,230,-40)),P("Versetzt zugreifen. Feuerbereiche vorher absprechen, nie frontal gegeneinander.",()=>stack(150,90,80,660,160,-45),"AB")]},
+{c:"Angriff",n:"Granate und Zugriff",w:"Gegner hält eine Deckung, aus der ihr ihn nicht herausbekommt. Nur wenn die Feldregeln Granaten erlauben.",cmd:"Granate!",e:"Ohne Warnruf werfen, eigene Leute zu nah, oder zu spät nachsetzen.",foe:[[400,120]],cover:[[400,170],[300,350],[520,350]],nade:[[300,330],[400,125]],s:[
+P("Beide Trupps in Deckung, Wurfweg prüfen.",()=>two(300,385,10,520,385,-18,40)),P("Bravo bindet den Gegner. Rafael (Gas) oder Tim (Feder) macht seine Granate bereit.",()=>two(300,385,10,520,385,-18,40),"B"),P("Warnruf und Wurf. Alle in Deckung.",()=>two(300,385,10,520,385,-18,40),"B"),P("Direkt nach der Wirkung setzt Alpha nach, Bravo hält das Feuer seitlich.",()=>two(300,220,10,520,385,-18,40),"A")]},
+{c:"Rückzug",n:"Ausweichen",w:"Unterlegen, wenig Munition oder Auftrag erfüllt.",cmd:"Lösen! Paarweise!",e:"Alle rennen gleichzeitig.",foe:FRONT,rally:[400,480],s:[
+P("Beide Trupps im Gefecht.",()=>two(230,220,5,570,220,-5),"AB"),P("Alpha sichert, Bravo löst sich.",()=>two(230,220,5,570,370,0),"A"),P("Bravo sichert, Alpha geht vorbei.",()=>two(230,480,0,570,370,0),"B"),P("In der nächsten starken Deckung halten, rundum sichern, durchzählen.",()=>ring(400,480,60))]},
+{c:"Verteidigung",n:"Hinterhalt",w:"Gegner nutzt regelmäßig denselben Weg.",cmd:"Auf mein Feuer!",e:"Zu früh schießen und die Stellung verraten.",road:1,move:1,s:[
+P("Anmarsch zur Stellung abseits des Wegs.",()=>column(335,40)),P("In Linie verdeckt zum Weg ausrichten, Außenposten sichern die Seiten. Funkstille.",()=>all(i=>[400+(i-(n-1)/2)*105,385,i==0?-70:i==n-1?70:0])),P("Der Lead eröffnet, alle wirken gleichzeitig. Mindestabstände der Feldregeln beachten.",()=>all(i=>[400+(i-(n-1)/2)*105,385,i==0?-40:i==n-1?40:0]),"AB")]},
+{c:"Verteidigung",n:"Stellung halten",w:"Flagge oder Missionsziel verteidigen.",cmd:"Sektoren besetzen!",e:"Alle drängen zur Seite, auf der gerade geschossen wird.",rally:[400,290],cover:[[290,215],[510,215],[290,385],[510,385]],s:[
+P("Sammeln am Ziel.",()=>ring(400,290,45)),P("Nach außen in die Deckungen, jeder hat einen Sektor.",()=>ring(400,300,130)),P("Angriff aus einer Richtung: nur die betroffenen Sektoren wirken, der Rest hält.",()=>ring(400,300,130),"A")]}
+];
+
+const CATS=c=>{const i=["Flaggen","Häuserkampf","Offenes Feld"].indexOf(c);return i<0?9:i};
+const layers={Laufwege:1,Feuerlinien:1,Sichtfelder:1,Reichweiten:1,Namen:1};
+const OP={
+R:{name:"Rafael",gun:"MK-18",optic:"Red Dot, erhöht",reach:130,role:"Squad-Leader 1",job:"Direkt hinter dem Pointman. Gibt Zeichen, entscheidet und behält den Überblick. Trägt die Gasgranate."},
+T:{name:"Tim",gun:"HK416",optic:"Holo mit Magnifier",reach:170,role:"Führung Platz 3, Pointman",job:"Geht vorn und klärt auf. Nah mit Holo, weiter mit Magnifier. Trägt die Federdruckgranate."},
+P:{name:"Paul",gun:"MK-18",optic:"Zielfernrohr 1-6x",reach:235,role:"Führung Platz 4",job:"Bindeglied: beobachtet mit Zoom, kann aber mit 1x beweglich vorgehen."},
+B:{name:"Basti",gun:"SMR-16",optic:"Zielfernrohr 1-6x",reach:290,role:"Führung Platz 2, Überwacher",job:"Stellvertreter von Rafael. Sichert aus der zweiten Reihe, beobachtet weit und meldet Bewegungen. Deckt den Sprung der anderen."},
+G5:{name:"Mann 5",gun:"offen",optic:"offen",reach:160,role:"Verstärkung Alpha",job:"Sichert Flanke und Rücken."},
+G6:{name:"Mann 6",gun:"offen",optic:"offen",reach:160,role:"Verstärkung Bravo",job:"Sichert den Rücken."}};
+[7,8,9,10].forEach(x=>OP["G"+x]={name:"Mann "+x,gun:"offen",optic:"offen",reach:160,role:"Verstärkung "+((x-1)%4<2?"Alpha":"Bravo"),job:"Sichert Flanke und Rücken."});
+OP.G5.role="Verstärkung Alpha";OP.G6.role="Verstärkung Alpha";
+const crew=()=>(n==2?["R","B"]:n==3?["T","R","B"]:["T","R","P","B","G5","G6","G7","G8","G9","G10"].slice(0,n)).map(x=>OP[x]);
+const roles=i=>{const o=crew()[i];return `${o.role}. ${o.gun}, ${o.optic}. ${o.job}`};
+const tag=i=>crew()[i].name;
+const isLead=i=>crew()[i]===OP.R;
+let board={u:[],lines:[],foe:[],cover:[],hist:[]};
+function resetBoard(){board={u:two(250,450,0,550,450,0),lines:[],foe:[],cover:[],hist:[]}}
+const ease=x=>x*x*x*(x*(x*6-15)+10);
+function frame(){
+ const S=M[m].s,i=Math.min(Math.floor(t),S.length-1),j=Math.min(i+1,S.length-1),f=ease(t-i);
+ const a=S[i].pos(),b=S[j].pos();
+ return{i,j,a,b,f,u:a.map((p,x)=>{let d=((b[x][2]-p[2]+540)%360)-180;return[p[0]+(b[x][0]-p[0])*f,p[1]+(b[x][1]-p[1])*f,p[2]+d*f]})};
+}
+const foeAt=(d,F_)=>{const F=F_.fk||F_;return d.fs[F.i].map((p,k)=>{const q=d.fs[F.j][k];return[p[0]+(q[0]-p[0])*F.f,p[1]+(q[1]-p[1])*F.f]})};
+// Mehrere Getroffene, für alle Ansichten gemeinsam
+const HIT=new Set();let HOLDING=false;const gone=i=>mode=="learn"&&HIT.has(crew()[i].name);
+const col=i=>isA(i)?"#ffb020":"#35d0ff";
+function ln(p,c,w,dash=[],off=0){g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.strokeStyle=c;g.lineWidth=w;g.setLineDash(dash);g.lineDashOffset=off;g.stroke();g.setLineDash([])}
+function txt(s,x,y,c,sz=12){g.fillStyle=c;g.font=`600 ${sz}px IBM Plex Sans,sans-serif`;g.textAlign="center";g.textBaseline="middle";g.fillText(s,x,y)}
+function ground(){
+ g.fillStyle="#11180f";g.fillRect(0,0,800,560);
+ for(let x=0;x<=800;x+=50)ln([[x,0],[x,560]],"#1c2718",1);
+ for(let y=0;y<=560;y+=50)ln([[0,y],[800,y]],"#1c2718",1);
+ g.globalAlpha=.35;for(let r=40;r<200;r+=30){g.beginPath();g.ellipse(90,90,r,r*.6,.4,0,7);g.strokeStyle="#33452a";g.stroke();g.beginPath();g.ellipse(740,500,r,r*.7,-.5,0,7);g.stroke()}g.globalAlpha=1;
+ txt("N ▲",765,22,"#94a28a",14);
+}
+const cover=c=>{g.fillStyle="#4d5f3d";g.fillRect(c[0]-30,c[1]-8,60,16);g.strokeStyle="#82976b";g.strokeRect(c[0]-30,c[1]-8,60,16)};
+function foe(p,x){g.save();g.translate(p[0]+x,p[1]);g.rotate(Math.PI/4);g.fillStyle="#ef6450";g.fillRect(-10,-10,20,20);g.restore();g.beginPath();g.arc(p[0]+x,p[1],17+3*Math.sin(clock*4),0,7);g.strokeStyle="#ef645066";g.lineWidth=2;g.stroke()}
+function unit(p,i){
+ const a=(p[2]-90)*Math.PI/180;
+ if(gone(i)){g.beginPath();g.arc(p[0],p[1],15,0,7);g.fillStyle="#555";g.fill();ln([[p[0]-9,p[1]-9],[p[0]+9,p[1]+9]],"#ff5a4f",4);ln([[p[0]+9,p[1]-9],[p[0]-9,p[1]+9]],"#ff5a4f",4);txt(tag(i)+" getroffen",p[0],p[1]+27,"#ff8a80",11);return}
+ if(layers.Reichweiten){g.beginPath();g.moveTo(p[0],p[1]);g.arc(p[0],p[1],crew()[i].reach,a-.2,a+.2);g.closePath();g.fillStyle=col(i)+"12";g.fill();g.strokeStyle=col(i)+"33";g.lineWidth=1;g.stroke();g.beginPath();g.arc(p[0],p[1],crew()[i].reach,a-.2,a+.2);g.strokeStyle=col(i)+"cc";g.lineWidth=3;g.stroke()}
+ if(layers.Sichtfelder){const r=g.createRadialGradient(p[0],p[1],10,p[0],p[1],100);r.addColorStop(0,col(i)+"55");r.addColorStop(1,col(i)+"00");g.fillStyle=r;g.beginPath();g.moveTo(p[0],p[1]);g.arc(p[0],p[1],100,a-.55,a+.55);g.fill()}
+ ln([[p[0],p[1]],[p[0]+28*Math.cos(a),p[1]+28*Math.sin(a)]],col(i),5);
+ g.beginPath();g.arc(p[0],p[1],16,0,7);g.fillStyle=window.FLECKTARN?g.createPattern(FLECKTARN,"repeat"):col(i);g.fill();g.beginPath();g.arc(p[0],p[1],14,0,7);g.strokeStyle=col(i);g.lineWidth=4;g.stroke();g.beginPath();g.arc(p[0],p[1],16,0,7);g.lineWidth=i==sel||isLead(i)?4:2;g.strokeStyle=i==sel||isLead(i)?"#fff":"#0b0f0a";g.stroke();
+ g.beginPath();g.arc(p[0],p[1],8,0,7);g.fillStyle="#0b0f0acc";g.fill();txt(tag(i)[0]+(tag(i).startsWith("Mann")?tag(i).slice(-1):""),p[0],p[1]+1,"#fff");
+ if(layers.Namen)txt(tag(i),p[0],p[1]+27,"#e1e7d8",11);
+}
+function draw(){
+ ground();
+ if(mode=="board"){
+  board.cover.forEach(cover);board.lines.forEach(l=>ln(l,"#e1e7d8",3,[10,6]));board.foe.forEach(p=>foe(p,0));board.u.forEach(unit);return}
+ const d=M[m],F=frame();
+ if(d.road){g.fillStyle="#3a3526";g.fillRect(0,235,800,70);ln([[0,270],[800,270]],"#7d7354",2,[18,14])}
+ (d.cover||[]).forEach(cover);
+ if(d.rally){g.beginPath();g.arc(...d.rally,50,0,7);g.setLineDash([6,6]);g.strokeStyle="#94a28a";g.stroke();g.setLineDash([]);txt(d.n=="Ausweichen"?"NEUE STELLUNG":d.c=="Flaggen"?"SPAWN":"ZIEL",d.rally[0],d.rally[1],"#94a28a")}
+ const enemies=window.FX?FX.foeState(F):[];
+ enemies.forEach(e=>{if(e.down<.5)return foe(e.p,0);g.beginPath();g.arc(e.p[0],e.p[1],11,0,7);g.fillStyle="#555";g.fill();ln([[e.p[0]-8,e.p[1]-8],[e.p[0]+8,e.p[1]+8]],"#ffd23f",3);ln([[e.p[0]+8,e.p[1]-8],[e.p[0]-8,e.p[1]+8]],"#ffd23f",3)});
+ if(layers.Laufwege&&F.i!=F.j)F.a.forEach((p,x)=>{const q=F.b[x],dx=q[0]-p[0],dy=q[1]-p[1];if(Math.hypot(dx,dy)<8)return;ln([p,q],col(x)+"99",2,[7,7],-clock*22);const an=Math.atan2(dy,dx);ln([[q[0]-12*Math.cos(an-.5),q[1]-12*Math.sin(an-.5)],q,[q[0]-12*Math.cos(an+.5),q[1]-12*Math.sin(an+.5)]],col(x),2)});
+ if(layers.Feuerlinien&&window.FX){const S=FX.shots(F,enemies);
+  S.ours.forEach(x=>ln([x.from,x.to],col(x.i)+"88",2,[3,18],-clock*220));S.theirs.forEach(x=>ln([x.from,x.to],"#ff5a4f55",1.5,[3,22],-clock*190))}
+ F.u.forEach(unit);
+ if(d.nade&&t>1&&t<=2.01){const[a,b]=d.nade,q=Math.min(1,t-1),x=a[0]+(b[0]-a[0])*q,y=a[1]+(b[1]-a[1])*q-Math.sin(q*Math.PI)*70;g.beginPath();g.arc(x,y,7,0,7);g.fillStyle="#fff";g.fill();if(q>.97){g.beginPath();g.arc(b[0],b[1],30+(clock*90%50),0,7);g.strokeStyle="#ffd36b";g.lineWidth=3;g.stroke()}}
+}
+function panel(){
+ const d=M[m],i=Math.min(d.s.length-1,Math.ceil(t-.02));
+ $("cat").textContent=d.c;$("name").textContent=d.n;$("when").textContent=d.w;$("cmd").textContent="„"+d.cmd+"“";$("err").textContent=d.e;
+ $("step").textContent=`Schritt ${i+1} von ${d.s.length}`;$("text").textContent=d.s[i].text;
+ $("scrub").value=t/(d.s.length-1)*1000;$("play").textContent=playing?"Pause":"Abspielen";
+}
+function chips(box,items,active,fn){const e=$(box);e.querySelectorAll("button").forEach(b=>b.remove());items.forEach(([label,v])=>{const b=document.createElement("button");b.textContent=label;b.setAttribute("aria-pressed",active(v));b.onclick=()=>fn(v);e.appendChild(b)})}
+function ui(){
+ chips("modes",[["Lernen","learn"],["Quiz","quiz"],["Taktikbrett","board"],["Team","team"],["Handzeichen","sign"],["Training","train"],["Entscheidung","decide"],["Nachbesprechung","debrief"]],v=>v==mode,v=>{mode=v;playing=false;if(v=="quiz")ask();ui()});
+ chips("cats",["Alle",...new Set(M.map(x=>x.c).sort((a,b)=>CATS(a)-CATS(b)))].map(c=>[c,c]),v=>v==cat,v=>{cat=v;if(v!="Alle")m=M.findIndex(x=>x.c==v);t=0;ui()});
+ chips("menu",M.map((x,i)=>[x.n,i]).filter(([,i])=>cat=="Alle"||M[i].c==cat),v=>v==m,v=>{m=v;t=0;playing=true;ui()});
+ chips("layers",Object.keys(layers).map(x=>[x,x]),v=>!!layers[v],v=>{layers[v]^=1;ui()});
+ chips("size",[2,3,4,5,6,7,8,9,10].map(x=>[x,x]),v=>v==n,v=>{n=v;sel=-1;resetBoard();ui()});
+ for(const[id,on]of[["cats",mode=="learn"],["menu",mode=="learn"],["playbar",mode!="board"],["info",mode=="learn"],["quiz",mode=="quiz"],["boardbar",mode=="board"],["boardhelp",mode=="board"]])$(id).classList.toggle("hide",!on);
+ document.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool==tool));
+ const page=["team","sign","train"].includes(mode);$("field").classList.toggle("hide",page);
+ for(const x of["team","sign","train"])$(x).classList.toggle("hide",mode!=x);
+ panel();
+}
+let right=0,total=0,done=false;
+function ask(){
+ m=Math.floor(Math.random()*M.length);t=0;playing=true;done=false;
+ const opts=new Set([m]);while(opts.size<4)opts.add(Math.floor(Math.random()*M.length));
+ $("q").textContent="Welches Manöver siehst du?";$("fb").textContent="";$("score").textContent=`Treffer ${right} von ${total}`;
+ chips("answers",[...opts].sort(()=>Math.random()-.5).map(i=>[M[i].n,i]),()=>false,v=>{if(done)return;done=true;total++;if(v==m)right++;$("fb").textContent=(v==m?"Richtig. ":"Falsch, es ist: "+M[m].n+". ")+M[m].w;$("score").textContent=`Treffer ${right} von ${total}`});
+}
+$("nq").onclick=ask;
+const len=()=>M[m].s.length-1;
+$("play").onclick=()=>{if(t>=len())t=0;playing=!playing;panel()};
+$("next").onclick=()=>{playing=false;t=Math.min(len(),Math.floor(t)+1);panel()};
+$("prev").onclick=()=>{playing=false;t=Math.max(0,Math.ceil(t)-1);panel()};
+$("scrub").oninput=e=>{playing=false;t=e.target.value/1000*len();panel()};
+$("speed").onchange=e=>speed=+e.target.value;
+document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{tool=b.dataset.tool;ui()});
+const save=()=>board.hist.push(JSON.stringify([board.u,board.lines,board.foe,board.cover]));
+$("undo").onclick=()=>{const h=board.hist.pop();if(h)[board.u,board.lines,board.foe,board.cover]=JSON.parse(h)};
+$("clear").onclick=resetBoard;
+let drag=null;
+const at=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*800/r.width,(e.clientY-r.top)*560/r.height]};
+cv.onpointerdown=e=>{
+ const p=at(e),list=mode=="board"?board.u:frame().u,hit=list.findIndex(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<22);
+ if(hit>=0){sel=hit;$("role").textContent=tag(hit)+": "+roles(hit)}
+ if(mode!="board")return;
+ cv.setPointerCapture(e.pointerId);
+ if(tool=="move"&&hit>=0){save();drag=hit}
+ if(tool=="draw"){save();board.lines.push([p]);drag="line"}
+ if(tool=="foe"){save();board.foe.push(p)}
+ if(tool=="cover"){save();board.cover.push(p)}
+};
+cv.onpointermove=e=>{if(drag===null)return;const p=at(e);if(drag=="line")board.lines.at(-1).push(p);else{board.u[drag][0]=p[0];board.u[drag][1]=p[1]}};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+addEventListener("keydown",e=>{if(mode!="learn"||e.target.matches("input,select"))return;if(e.key=="ArrowRight")$("next").click();if(e.key=="ArrowLeft")$("prev").click()});
+let last=0,hold=0;
+function loop(now){
+ const dt=Math.min((now-last)/1000,.1);last=now;clock+=dt;
+ if(playing&&mode!="board"){
+  if(t>=len()){hold+=dt;if(hold>3.5){t=0;hold=0}}
+  else{const before=Math.floor(t);if(hold>0)hold-=dt*speed;else{t=Math.min(len(),t+dt*speed/2.4);if(Math.floor(t)>before&&t<len()){t=Math.floor(t);hold=1.6;if(stepwise)playing=false}}}
+  panel();
+ }
+ draw();requestAnimationFrame(loop);
+}
+const grid=a=>`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px">${a.join("")}</div>`;
+$("team").innerHTML=grid(["R","T","P","B"].map(x=>{const o=OP[x];return `<div class="card" style="margin:0"><div class="k">${o.role}</div><h2>${o.name}</h2><div style="color:var(--a)">${o.gun} · ${o.optic}</div><p>${o.job}</p><div class="k">Distanzbereich (schematisch)</div><div style="height:8px;background:var(--l)"><div style="height:8px;width:${o.reach/2.7}%;background:var(--a)"></div></div></div>`}))+`<div class="card" style="margin-top:10px"><b>Buddy-Paare:</b> Alpha mit Rafael (Squad-Lead) und Tim (nah, beweglich), Bravo mit Paul und Basti (Optik, Überwachung).<br><b>Alle:</b> Flecktarn, Boonie, Augen- und Mundschutz. Noch kein Funk.<br><b>Granaten:</b> Rafael hat die Gasgranate, Tim die Federdruckgranate.<br><b>Ohne Funk:</b> Sichtkontakt halten, Zeichen weitergeben, Sammelpunkt vor jedem Spiel festlegen.</div>`;
+// Figur: Armwinkel in Grad (0 = rechts, -90 = oben), zweiter Wert = Schwenk
+const SG=[["Halt","Faust nach oben",-48,0],["Vorrücken","Arm von hinten nach vorn schwingen",-125,100],["Sammeln","Hand über dem Kopf kreisen",-62,16],["Runter","Flache Hand mehrmals nach unten drücken",10,30],["Dorthin schauen","Mit gestrecktem Arm zeigen",0,0],["Verstanden","Daumen hoch auf Schulterhöhe",-35,0]];
+$("sign").innerHTML=`<p>Vorschlag für euren Team-Standard, da ihr ohne Funk spielt. Jedes Zeichen wird vom Nebenmann wiederholt.</p>`+grid(SG.map(([a,b,w,s])=>`<div class="card" style="margin:0;text-align:center"><svg viewBox="0 0 160 150" width="160" role="img" aria-label="${b}" fill="none" stroke="#e1e7d8" stroke-width="7" stroke-linecap="round"><circle cx="70" cy="38" r="14"/><path d="M50 26H90" stroke="#6d7f45"/><path d="M70 55V100L55 140M70 100L85 140M70 66L45 95"/><g stroke="#ffb020"><path d="M70 66L${70+55*Math.cos(w*Math.PI/180)} ${66+55*Math.sin(w*Math.PI/180)}m-1 0h2" stroke-linejoin="round">${s?`<animateTransform attributeName="transform" type="rotate" values="0 70 66;${s} 70 66;0 70 66" dur="1.4s" repeatCount="indefinite"/>`:""}</path></g></svg><h3>${a}</h3><div style="color:var(--m)">${b}</div></div>`));
+const TR=[["Bis 11.12.: jeder allein",["Alle Handzeichen sicher","Positionstrainer: 8 von 10 Aufgaben richtig","Startlauf und Flagge nehmen angesehen","Ausfall-Regeln auswendig"]],["12./13.12.: Treffen draußen",["Startlauf dreimal ablaufen","Flagge nehmen, Rollen tauschen","Flagge nehmen und sichern, einer schreibt die Zeit","Ausfall üben: zwei gehen raus, der Rest hält"]],["14. bis 17.12.: jeder allein",["Verteidigung, Falle und Rückeroberung angesehen","Entscheidungstraining ohne Fehler","Feindmeldung laut üben"]],["18.12.: Vorabend",["Flaggenorte, Respawn-Regel und Feldregeln geklärt","Spielzüge für Angriff und Verteidigung festgelegt","Spickzettel gedruckt","Briefing durchgesprochen"]]];
+let doneT={};try{doneT=JSON.parse(localStorage.getItem("gsc-train"))||{}}catch(e){}
+$("train").innerHTML=`<div class="card"><h3 id="prog"></h3><progress id="bar" style="width:100%"></progress></div>`+grid(TR.map(([a,l])=>`<div class="card" style="margin:0"><h3>${a}</h3>${l.map(x=>`<label style="display:flex;gap:8px;padding:8px 0"><input type="checkbox" value="${x}" ${doneT[x]?"checked":""}>${x}</label>`).join("")}</div>`));
+const prog=()=>{const c=[...$("train").querySelectorAll("input")],d=c.filter(x=>x.checked).length;$("prog").textContent=`${d} von ${c.length} geübt (nur auf diesem Gerät gespeichert)`;$("bar").max=c.length;$("bar").value=d};
+$("train").onchange=e=>{doneT[e.target.value]=e.target.checked;try{localStorage.setItem("gsc-train",JSON.stringify(doneT))}catch(x){}prog()};prog();
+resetBoard();ui();playing=!matchMedia("(prefers-reduced-motion: reduce)").matches;requestAnimationFrame(loop);
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="extra.js"></script>
+<script src="field.js"></script>
+<script src="team.js"></script>
+<script src="plus.js"></script>
+<script src="ops.js"></script>
+<script src="ctf.js"></script>
+<script src="plays.js"></script>
+<script src="loadout.js"></script>
+<script src="scene.js"></script>
+<script src="film.js"></script>
+<script src="def.js"></script>
+<script src="mapdata.js"></script>
+<script src="mission.js"></script>
+</body>
+</html>
